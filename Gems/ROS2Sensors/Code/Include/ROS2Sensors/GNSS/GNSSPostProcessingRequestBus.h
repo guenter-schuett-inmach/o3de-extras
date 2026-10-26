@@ -13,6 +13,8 @@
 #include <AzCore/Interface/Interface.h>
 #include <AzCore/std/string/string.h>
 #include <sensor_msgs/msg/nav_sat_fix.hpp>
+#include <gps_msgs/msg/gps_fix.hpp>
+#include <geometry_msgs/msg/quaternion_stamped.hpp>
 
 namespace ROS2Sensors
 {
@@ -41,6 +43,14 @@ namespace ROS2Sensors
         //! Apply post-processing function to GNSS data.
         //! @param gnss standard GNSS message passed as a reference. It will be changed through post-processing.
         virtual void ApplyPostProcessing(sensor_msgs::msg::NavSatFix& gnss) = 0;
+
+        //! Apply post-processing function to GPSFix data.
+        //! @param gpsfix standard GPSFix message passed as a reference. It will be changed through post-processing.
+        virtual void ApplyPostProcessingGPSFix(gps_msgs::msg::GPSFix& gpsfix) = 0;
+
+        //! Apply post-processing function to orientation data.
+        //! @param gpsfix standard orientatiom message passed as a reference. It will be changed through post-processing.
+        virtual void ApplyPostProcessingOrientation(geometry_msgs::msg::QuaternionStamped& orientation) = 0;
 
         //! Get priority of the post-processing bus.
         //! @return priority of the bus.
