@@ -242,6 +242,12 @@ namespace ROS2Sensors
             }
             m_gpsfix_publisher.m_msg.dip = dip;
             m_gpsfix_publisher.m_msg.status.status = gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX;
+            m_gpsfix_publisher.m_msg.status.orientation_source =
+                m_gpsfix_publisher.m_msg.status.position_source = gps_msgs::msg::GPSStatus::SOURCE_GPS;
+            m_gpsfix_publisher.m_msg.status.motion_source  = gps_msgs::msg::GPSStatus::SOURCE_NONE;
+            GNSSPostProcessingRequestBus::Event(GetEntityId(),
+                                                &GNSSPostProcessingRequests::ApplyPostProcessingGPSFix,
+                                                m_gpsfix_publisher.m_msg);
 
             m_gpsfix_publisher.m_publisher->publish(m_gpsfix_publisher.m_msg);
         }
@@ -259,6 +265,9 @@ namespace ROS2Sensors
             m_orientation_publisher.m_msg.quaternion.y = orientationENU.GetY();
             m_orientation_publisher.m_msg.quaternion.z = orientationENU.GetZ();
             m_orientation_publisher.m_msg.quaternion.w = orientationENU.GetW();
+            GNSSPostProcessingRequestBus::Event(GetEntityId(),
+                                                &GNSSPostProcessingRequests::ApplyPostProcessingOrientation,
+                                                m_orientation_publisher.m_msg);
 
             m_orientation_publisher.m_publisher->publish(m_orientation_publisher.m_msg);
         }
