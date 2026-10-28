@@ -62,6 +62,7 @@ namespace ROS2Sensors
         m_sensorConfiguration.m_publishersConfigurations.insert(AZStd::make_pair(GnssSensorConstants::QuaternionConfigName, gpsQuaternion));
 
         m_levelRotation = AZ::Quaternion::CreateIdentity();
+        SetGnssStatusDeactivated();
     }
 
     ROS2GNSSSensorComponent::ROS2GNSSSensorComponent(const ROS2::SensorConfiguration& sensorConfiguration, const GnssSensorConfiguration& gnssConfiguration)
@@ -75,6 +76,7 @@ namespace ROS2Sensors
         ROS2SensorComponentBase::Activate();
         AZ_Assert(m_sensorConfiguration.m_publishersConfigurations.size() == 1, "Invalid configuration of publishers for GNSS sensor");
 
+        SetGnssStatusActivated();
         auto & publisherConfig = m_sensorConfiguration.m_publishersConfigurations;
         ActivatePublisher(m_gpsfix_publisher,
                           GetUseGpsFix(),
@@ -97,6 +99,7 @@ namespace ROS2Sensors
                     ros2Frame->GetNamespacedFrameID().data();
 
         GnssConfigurationRequestBus::Handler::BusConnect(GetEntityId());
+        GnssInputControlRequestBus::Handler::BusConnect(GetEntityId());
         StartSensor(
             m_sensorConfiguration.m_frequency,
             [this]([[maybe_unused]] auto&&... args)
@@ -138,6 +141,7 @@ namespace ROS2Sensors
 
     void ROS2GNSSSensorComponent::Deactivate()
     {
+        GnssInputControlRequestBus::Handler::BusDisconnect(GetEntityId());
         GnssConfigurationRequestBus::Handler::BusDisconnect(GetEntityId());
         StopSensor();
         m_gpsfix_publisher.Deactivate();
@@ -194,12 +198,13 @@ namespace ROS2Sensors
         m_gpsfix_publisher.m_msg.header.stamp =
             m_orientation_publisher.m_msg.header.stamp =
                 m_gpsfix_publisher.m_msg.header.stamp = ROS2::ROS2ClockInterface::Get()->GetROSTimestamp();
-        PublishGpsFix(currentPositionWGS84, rigidBody);
-        PublishNavSat(currentPositionWGS84);
+
+        PublishGpsFix(m_gnss_status, currentPositionWGS84, rigidBody);
+        PublishNavSat(m_gnss_status, currentPositionWGS84);
         PublishOrientation(rigidBody);
     }
 
-    void ROS2GNSSSensorComponent::PublishNavSat(const Georeferencing::WGS::WGS84Coordinate& currentPositionWGS84)
+    void ROS2GNSSSensorComponent::PublishNavSat(std::int16_t gnss_status, const Georeferencing::WGS::WGS84Coordinate& currentPositionWGS84)
     {
         if(m_navsat_publisher.m_enabledPublish)
         {
@@ -207,7 +212,34 @@ namespace ROS2Sensors
             m_navsat_publisher.m_msg.longitude = currentPositionWGS84.m_longitude;
             m_navsat_publisher.m_msg.altitude = currentPositionWGS84.m_altitude;
 
+            // map passed in gps_msgs::msg::GPSStatus to sensor_msgs::msg::NavSatStatus as appropriate
             m_navsat_publisher.m_msg.status.status = sensor_msgs::msg::NavSatStatus::STATUS_SBAS_FIX;
+            auto navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
+            switch(gnss_status)
+            {
+            case gps_msgs::msg::GPSStatus::STATUS_NO_FIX:
+                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
+            break;
+            case gps_msgs::msg::GPSStatus::STATUS_FIX:
+                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_FIX;
+            break;
+            case gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX:
+                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_SBAS_FIX;
+            break;
+            case gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX:
+                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX;
+            break;
+            case gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX:
+            case gps_msgs::msg::GPSStatus::STATUS_RTK_FIX:
+            case gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT:
+            case gps_msgs::msg::GPSStatus::STATUS_WAAS_FIX:
+                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_FIX;
+            break;
+            default:
+                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
+            break;
+            };
+            m_navsat_publisher.m_msg.status.status = navsat_stat;
             m_navsat_publisher.m_msg.status.service = sensor_msgs::msg::NavSatStatus::SERVICE_GPS;
             GNSSPostProcessingRequestBus::Event(GetEntityId(),
                                                 &GNSSPostProcessingRequests::ApplyPostProcessing,
@@ -217,7 +249,8 @@ namespace ROS2Sensors
         }
     }
 
-    void ROS2GNSSSensorComponent::PublishGpsFix(const Georeferencing::WGS::WGS84Coordinate& currentPositionWGS84,
+    void ROS2GNSSSensorComponent::PublishGpsFix(std::int16_t gnss_status,
+                                                const Georeferencing::WGS::WGS84Coordinate& currentPositionWGS84,
                                                 AzPhysics::RigidBody* rigidBody)
     {
         if(m_gpsfix_publisher.m_enabledPublish)
@@ -241,9 +274,14 @@ namespace ROS2Sensors
                 dip -= 360.0;
             }
             m_gpsfix_publisher.m_msg.dip = dip;
-            m_gpsfix_publisher.m_msg.status.status = gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX;
+            m_gpsfix_publisher.m_msg.status.status = gnss_status;
+            // set position_source invalid if STATUS_NO_FIX
+            m_gpsfix_publisher.m_msg.status.position_source = (gps_msgs::msg::GPSStatus::STATUS_NO_FIX != gnss_status) ?
+                gps_msgs::msg::GPSStatus::SOURCE_GPS : gps_msgs::msg::GPSStatus::SOURCE_NONE;
+            // set orientation_source invalid if STATUS_NO_FIX or not available
             m_gpsfix_publisher.m_msg.status.orientation_source =
-                m_gpsfix_publisher.m_msg.status.position_source = gps_msgs::msg::GPSStatus::SOURCE_GPS;
+                (rigidBody) ? m_gpsfix_publisher.m_msg.status.position_source : gps_msgs::msg::GPSStatus::SOURCE_NONE;
+
             m_gpsfix_publisher.m_msg.status.motion_source  = gps_msgs::msg::GPSStatus::SOURCE_NONE;
             GNSSPostProcessingRequestBus::Event(GetEntityId(),
                                                 &GNSSPostProcessingRequests::ApplyPostProcessingGPSFix,
@@ -317,5 +355,27 @@ namespace ROS2Sensors
         auto gnssConfiguration = GetConfiguration();
         gnssConfiguration.m_useQuaternion = useQuaternion;
         SetConfiguration(gnssConfiguration);
+    }
+
+    void ROS2GNSSSensorComponent::SetGnssStatus(float status)
+    {
+        if(status >= 0.0)
+        {
+            SetGnssStatusActivated();
+        }
+        else
+        {
+            SetGnssStatusDeactivated();
+        }
+    }
+
+    void ROS2GNSSSensorComponent::SetGnssStatusActivated()
+    {
+        m_gnss_status = gps_msgs::msg::GPSStatus::STATUS_FIX;
+    }
+
+    void ROS2GNSSSensorComponent::SetGnssStatusDeactivated()
+    {
+        m_gnss_status = gps_msgs::msg::GPSStatus::STATUS_NO_FIX;
     }
 } // namespace ROS2Sensors

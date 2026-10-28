@@ -16,6 +16,7 @@
 #include <sensor_msgs/msg/nav_sat_fix.hpp>
 #include <gps_msgs/msg/gps_fix.hpp>
 #include <geometry_msgs/msg/quaternion_stamped.hpp>
+#include <ROS2Sensors/GNSS/GNSSInputControlBus.h>
 #include <ROS2Sensors/GNSS/GNSSConfigurationRequestBus.h>
 #include <Georeferencing/GeoreferenceStructures.h>
 #include <RigidBody.h>
@@ -28,6 +29,7 @@ namespace ROS2Sensors
     //! It is assumed that o3de global frame overlaps with ENU coordinate system
     class ROS2GNSSSensorComponent : public ROS2::ROS2SensorComponentBase<ROS2::TickBasedSource>
                                   , protected GnssConfigurationRequestBus::Handler
+                                  , protected GnssInputControlRequestBus::Handler
     {
     public:
         using SensorBaseType = ROS2::ROS2SensorComponentBase<ROS2::TickBasedSource>;
@@ -57,20 +59,26 @@ namespace ROS2Sensors
         bool GetUseQuaternion() override;
         void SetUseQuaternion(bool useQuaternion) override;
 
+        // GnssInputControlRequestBus::Handler overrides
+        void SetGnssStatus(float status) override;
+        void SetGnssStatusActivated() override;
+        void SetGnssStatusDeactivated() override;
+
         ///! Requests gnss message publication.
         void FrequencyTick();
 
         ///! Publish as sensor_msgs::msg::NavSatFix
-        void PublishNavSat(const Georeferencing::WGS::WGS84Coordinate&);
+        void PublishNavSat(std::int16_t gnss_status, const Georeferencing::WGS::WGS84Coordinate&);
 
         ///! Publish as gps_msgs::msg::GPSFix
-        void PublishGpsFix(const Georeferencing::WGS::WGS84Coordinate&, AzPhysics::RigidBody*);
+        void PublishGpsFix(std::int16_t gnss_status, const Georeferencing::WGS::WGS84Coordinate&, AzPhysics::RigidBody*);
 
          ///! Publish as geometry_msgs::msg::QuaternionStamped
         void PublishOrientation(AzPhysics::RigidBody*);
 
         GnssSensorConfiguration m_gnssConfiguration;
         AZ::Quaternion m_levelRotation;
+        std::int16_t m_gnss_status;
 
         ///! Convenience template class for publisher
         template<typename TMsg>
