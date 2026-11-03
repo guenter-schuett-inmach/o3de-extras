@@ -82,7 +82,9 @@ namespace ROS2Sensors
     void ROS2GNSSSensorComponent::Activate()
     {
         ROS2SensorComponentBase::Activate();
-        AZ_Assert(m_sensorConfiguration.m_publishersConfigurations.size() == 1, "Invalid configuration of publishers for GNSS sensor");
+        AZ_Assert((m_sensorConfiguration.m_publishersConfigurations.size() >= 1) &&
+                      (m_sensorConfiguration.m_publishersConfigurations.size() <= 3),
+                          "Invalid configuration of publishers for GNSS sensor");
 
         SetGnssStatusActivated();
         auto & publisherConfig = m_sensorConfiguration.m_publishersConfigurations;
