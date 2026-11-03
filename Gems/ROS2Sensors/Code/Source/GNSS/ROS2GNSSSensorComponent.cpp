@@ -41,6 +41,14 @@ namespace ROS2Sensors
                     ->Attribute(AZ::Edit::Attributes::Visibility, AZ::Edit::PropertyVisibility::ShowChildrenOnly);
             }
         }
+        if (AZ::BehaviorContext* behaviorContext = azrtti_cast<AZ::BehaviorContext*>(context))
+        {
+            behaviorContext
+                ->EBus<GnssInputControlRequestBus>("GnssInputControlRequestBus")
+                ->Event("SetGnssStatus", &GnssInputControlRequestBus::Events::SetGnssStatus)
+                ->Event("SetGnssStatusActivated", &GnssInputControlRequestBus::Events::SetGnssStatusActivated)
+                ->Event("SetGnssStatusDeactivated", &GnssInputControlRequestBus::Events::SetGnssStatusDeactivated);
+        }
     }
 
     ROS2GNSSSensorComponent::ROS2GNSSSensorComponent()
