@@ -10,7 +10,7 @@ set(FILES
     Include/ROS2Sensors/ROS2SensorsTypeIds.h
     Include/ROS2Sensors/Camera/CameraPostProcessingRequestBus.h
     Include/ROS2Sensors/Camera/CameraSensorConfiguration.h
-    Include/ROS2Sensors/GNSS/GNSSInputControlBus.h
+    Include/ROS2Sensors/GNSS/GNSSInputControlRequestBus.h
     Include/ROS2Sensors/GNSS/GNSSPostProcessingRequestBus.h
     Include/ROS2Sensors/Imu/ImuConfigurationRequestBus.h
     Include/ROS2Sensors/Imu/ImuSensorConfiguration.h
