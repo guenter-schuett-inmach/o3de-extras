@@ -16,7 +16,7 @@
 #include <sensor_msgs/msg/nav_sat_fix.hpp>
 #include <gps_msgs/msg/gps_fix.hpp>
 #include <geometry_msgs/msg/quaternion_stamped.hpp>
-#include <ROS2Sensors/GNSS/GNSSInputControlBus.h>
+#include <ROS2Sensors/GNSS/GNSSInputControlRequestBus.h>
 #include <ROS2Sensors/GNSS/GNSSConfigurationRequestBus.h>
 #include <Georeferencing/GeoreferenceStructures.h>
 #include <RigidBody.h>
