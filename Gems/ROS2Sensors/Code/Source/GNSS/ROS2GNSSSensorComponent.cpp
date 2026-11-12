@@ -223,7 +223,6 @@ namespace ROS2Sensors
             m_navsat_publisher.m_msg.altitude = currentPositionWGS84.m_altitude;
 
             // map passed in gps_msgs::msg::GPSStatus to sensor_msgs::msg::NavSatStatus as appropriate
-            m_navsat_publisher.m_msg.status.status = sensor_msgs::msg::NavSatStatus::STATUS_SBAS_FIX;
             auto navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
             switch(gnss_status)
             {
@@ -237,13 +236,10 @@ namespace ROS2Sensors
                 navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_SBAS_FIX;
             break;
             case gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX:
-                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX;
-            break;
             case gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX:
             case gps_msgs::msg::GPSStatus::STATUS_RTK_FIX:
             case gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT:
-            case gps_msgs::msg::GPSStatus::STATUS_WAAS_FIX:
-                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_FIX;
+                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX;
             break;
             default:
                 navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
