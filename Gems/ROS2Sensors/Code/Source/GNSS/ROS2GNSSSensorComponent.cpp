@@ -108,6 +108,24 @@ namespace ROS2Sensors
                 m_orientation_publisher.m_msg.header.frame_id =
                     ros2Frame->GetNamespacedFrameID().data();
 
+        // indicate dilution of precision as unknown according to specification
+        m_gpsfix_publisher.m_msg.gdop =
+            m_gpsfix_publisher.m_msg.pdop =
+                m_gpsfix_publisher.m_msg.hdop =
+                    m_gpsfix_publisher.m_msg.vdop =
+                        m_gpsfix_publisher.m_msg.tdop = -1;
+        // indicate scalar uncertainty fields as unknown using typical convention
+        m_gpsfix_publisher.m_msg.err =
+            m_gpsfix_publisher.m_msg.err_horz =
+                m_gpsfix_publisher.m_msg.err_vert =
+                    m_gpsfix_publisher.m_msg.err_track =
+                        m_gpsfix_publisher.m_msg.err_speed =
+                            m_gpsfix_publisher.m_msg.err_climb =
+                                m_gpsfix_publisher.m_msg.err_time =
+                                    m_gpsfix_publisher.m_msg.err_pitch =
+                                        m_gpsfix_publisher.m_msg.err_roll =
+                                            m_gpsfix_publisher.m_msg.err_dip = -1;
+
         GnssConfigurationRequestBus::Handler::BusConnect(GetEntityId());
         GnssInputControlRequestBus::Handler::BusConnect(GetEntityId());
         StartSensor(
