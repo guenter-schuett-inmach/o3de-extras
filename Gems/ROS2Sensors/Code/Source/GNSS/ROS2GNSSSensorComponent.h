@@ -60,9 +60,10 @@ namespace ROS2Sensors
         void SetUseQuaternion(bool useQuaternion) override;
 
         // GnssInputControlRequestBus::Handler overrides
-        void SetGnssStatus(float status) override;
-        void SetGnssStatusActivated() override;
-        void SetGnssStatusDeactivated() override;
+        int  GetGnssStatus() override;
+        bool SetGnssStatus(int status) override;
+        void SetGnssStatusDefault() override;
+        void SetGnssStatusNoFix() override;
 
         ///! Requests gnss message publication.
         void FrequencyTick();

@@ -16,6 +16,43 @@
 
 namespace ROS2Sensors
 {
+    class GnssInputControlRequestBusHandler: public GnssInputControlRequestBus::Handler
+                                  , public AZ::BehaviorEBusHandler
+    {
+    public:
+        AZ_EBUS_BEHAVIOR_BINDER(GnssInputControlRequestBusHandler,
+                                "{87195E30-84EF-40D5-9AA5-EF261E9B8DBA}",
+                                AZ::SystemAllocator,
+                                    GetGnssStatus,
+                                    SetGnssStatus,
+                                    SetGnssStatusDefault,
+                                    SetGnssStatusNoFix);
+
+        int GetGnssStatus() override
+        {
+            int receivedStatus = -2;
+            CallResult(receivedStatus, FN_GetGnssStatus);
+            return receivedStatus;
+        }
+
+        bool SetGnssStatus(int status) override
+        {
+            bool updateSuccessful = false;
+            CallResult(updateSuccessful, FN_SetGnssStatus, status);
+            return updateSuccessful;
+        }
+
+        void SetGnssStatusDefault() override
+        {
+            Call(FN_SetGnssStatusDefault);
+        }
+
+        void SetGnssStatusNoFix() override
+        {
+            Call(FN_SetGnssStatusNoFix);
+        }
+    };
+
     void ROS2GNSSSensorComponent::Reflect(AZ::ReflectContext* context)
     {
         GnssSensorConfiguration::Reflect(context);
@@ -44,10 +81,25 @@ namespace ROS2Sensors
         if (AZ::BehaviorContext* behaviorContext = azrtti_cast<AZ::BehaviorContext*>(context))
         {
             behaviorContext
-                ->EBus<GnssInputControlRequestBus>("GnssInputControlRequestBus")
+                ->Class<ROS2GNSSSensorComponent>("ROS2GNSSSensorComponent")
+                ->Enum<aznumeric_cast<int>(sensor_msgs::msg::NavSatStatus::STATUS_UNKNOWN)>("STATUS_UNKNOWN")
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_NO_FIX)>("STATUS_NO_FIX")
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_FIX)>("STATUS_FIX")
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX)>("STATUS_SBAS_FIX")
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX)>("STATUS_GBAS_FIX")
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX)>("STATUS_DGPS_FIX")
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_RTK_FIX)>("STATUS_RTK_FIX")
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT)>("STATUS_RTK_FLOAT")
+                ;
+
+            behaviorContext
+                ->EBus<GnssInputControlRequestBus>("ROS2GnssInputControlRequestBus")
+                ->Handler<GnssInputControlRequestBusHandler>()
+                ->Event("GetGnssStatus", &GnssInputControlRequestBus::Events::GetGnssStatus)
                 ->Event("SetGnssStatus", &GnssInputControlRequestBus::Events::SetGnssStatus)
-                ->Event("SetGnssStatusActivated", &GnssInputControlRequestBus::Events::SetGnssStatusActivated)
-                ->Event("SetGnssStatusDeactivated", &GnssInputControlRequestBus::Events::SetGnssStatusDeactivated);
+                ->Event("SetGnssStatusDefault", &GnssInputControlRequestBus::Events::SetGnssStatusDefault)
+                ->Event("SetGnssStatusNoFix", &GnssInputControlRequestBus::Events::SetGnssStatusNoFix)
+                ;
         }
     }
 
@@ -70,7 +122,7 @@ namespace ROS2Sensors
         m_sensorConfiguration.m_publishersConfigurations.insert(AZStd::make_pair(GnssSensorConstants::QuaternionConfigName, gpsQuaternion));
 
         m_levelRotation = AZ::Quaternion::CreateIdentity();
-        SetGnssStatusDeactivated();
+        SetGnssStatusNoFix();
     }
 
     ROS2GNSSSensorComponent::ROS2GNSSSensorComponent(const ROS2::SensorConfiguration& sensorConfiguration, const GnssSensorConfiguration& gnssConfiguration)
@@ -86,7 +138,7 @@ namespace ROS2Sensors
                       (m_sensorConfiguration.m_publishersConfigurations.size() <= 3),
                           "Invalid configuration of publishers for GNSS sensor");
 
-        SetGnssStatusActivated();
+        SetGnssStatusDefault();
         auto & publisherConfig = m_sensorConfiguration.m_publishersConfigurations;
         ActivatePublisher(m_gpsfix_publisher,
                           GetUseGpsFix(),
@@ -381,25 +433,50 @@ namespace ROS2Sensors
         SetConfiguration(gnssConfiguration);
     }
 
-    void ROS2GNSSSensorComponent::SetGnssStatus(float status)
+    int ROS2GNSSSensorComponent::GetGnssStatus()
     {
-        if(status >= 0.0)
-        {
-            SetGnssStatusActivated();
-        }
-        else
-        {
-            SetGnssStatusDeactivated();
-        }
+        return m_gnss_status;
     }
 
-    void ROS2GNSSSensorComponent::SetGnssStatusActivated()
+    bool ROS2GNSSSensorComponent::SetGnssStatus(int status)
     {
-        m_gnss_status = gps_msgs::msg::GPSStatus::STATUS_FIX;
+        bool isSuccess = false;
+        // if status <= -1
+        //     gnss_status = gps_msgs::msg::GPSStatus::STATUS_NO_FIX
+        // otherwise
+        //     gnss_status = status
+        //     ignore unsupported values and issue a warning
+        std::int16_t gnss_status = std::max(gps_msgs::msg::GPSStatus::STATUS_NO_FIX, static_cast<std::int16_t>(status));
+        switch(gnss_status)
+        {
+        case gps_msgs::msg::GPSStatus::STATUS_NO_FIX:
+        case gps_msgs::msg::GPSStatus::STATUS_FIX:
+        case gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX:
+        case gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX:
+        case gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX:
+        case gps_msgs::msg::GPSStatus::STATUS_RTK_FIX:
+        case gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT:
+           m_gnss_status = gnss_status;
+           isSuccess = true;
+           break;
+        default:
+            AZ_Warning(
+                "ROS2GNSSSensorComponent",
+                false,
+                "Entity %s ignoring GNSS status update request to invalid or unknown status %d.",
+                GetEntityId().ToString().c_str(), status);
+            break;
+        }
+        return isSuccess;
     }
 
-    void ROS2GNSSSensorComponent::SetGnssStatusDeactivated()
+    void ROS2GNSSSensorComponent::SetGnssStatusDefault()
     {
-        m_gnss_status = gps_msgs::msg::GPSStatus::STATUS_NO_FIX;
+        SetGnssStatus(gps_msgs::msg::GPSStatus::STATUS_FIX);
+    }
+
+    void ROS2GNSSSensorComponent::SetGnssStatusNoFix()
+    {
+        SetGnssStatus(gps_msgs::msg::GPSStatus::STATUS_NO_FIX);
     }
 } // namespace ROS2Sensors
