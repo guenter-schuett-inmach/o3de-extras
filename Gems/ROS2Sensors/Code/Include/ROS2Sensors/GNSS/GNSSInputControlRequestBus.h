@@ -23,17 +23,21 @@ namespace ROS2Sensors
 
         virtual ~GnssInputControlRequest() = default;
 
-        //! Set the measurement status for the GNSS sensor
+        //! get the current measurement status for the GNSS sensor
+        virtual int GetGnssStatus() = 0;
+
+        //! set the measurement status for the GNSS sensor
         //! @param status indicator value
         //!     if value >= 0 set GNSS sensor status to available
-        //!     if value < 0 set GNSS sensor to not available
-        virtual void SetGnssStatus(float status) = 0;
+        //!     if value < 0 set GNSS sensor to NO_FIX not available
+        //! return true if status set successfully, false otherwise e. g. unknown status > 0
+        virtual bool SetGnssStatus(int status) = 0;
 
-        //! set the measurement status for the GNSS sensor to active
-        virtual void SetGnssStatusActivated() = 0;
+        //! set the measurement status for the GNSS sensor its default value
+        virtual void SetGnssStatusDefault() = 0;
 
-        //! set the measurement status for the GNSS sensor to inactive
-        virtual void SetGnssStatusDeactivated() = 0;
+        //! set the measurement status for the GNSS sensor to NO_FIX i. e. not available
+        virtual void SetGnssStatusNoFix() = 0;
     };
 
     using GnssInputControlRequestBus = AZ::EBus<GnssInputControlRequest>;
