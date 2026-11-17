@@ -47,6 +47,12 @@ namespace ROS2Sensors
 
         //! Sets if normal Quaternion is to be used
         virtual void SetUseQuaternion(bool useQuaternion) = 0;
+
+        //! Gets current setting of GNSS default status
+        virtual int GetConfigDefaultStatus() = 0;
+
+        //! Sets GNSS default status
+        virtual void SetConfigDefaultStatus(int defaultStatus) = 0;
     };
 
     using GnssConfigurationRequestBus = AZ::EBus<GnssConfigurationRequest>;

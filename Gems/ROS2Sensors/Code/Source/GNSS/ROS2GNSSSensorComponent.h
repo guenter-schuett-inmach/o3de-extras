@@ -58,6 +58,8 @@ namespace ROS2Sensors
         void SetUseGpsFix(bool useGpsFix) override;
         bool GetUseQuaternion() override;
         void SetUseQuaternion(bool useQuaternion) override;
+        int GetConfigDefaultStatus() override;
+        void SetConfigDefaultStatus(int defaultStatus) override;
 
         // GnssInputControlRequestBus::Handler overrides
         int  GetGnssStatus() override;
@@ -69,17 +71,17 @@ namespace ROS2Sensors
         void FrequencyTick();
 
         ///! Publish as sensor_msgs::msg::NavSatFix
-        void PublishNavSat(std::int16_t gnss_status, const Georeferencing::WGS::WGS84Coordinate&);
+        void PublishNavSat(AZ::s16 gnss_status, const Georeferencing::WGS::WGS84Coordinate&);
 
         ///! Publish as gps_msgs::msg::GPSFix
-        void PublishGpsFix(std::int16_t gnss_status, const Georeferencing::WGS::WGS84Coordinate&, AzPhysics::RigidBody*);
+        void PublishGpsFix(AZ::s16 gnss_status, const Georeferencing::WGS::WGS84Coordinate&, AzPhysics::RigidBody*);
 
          ///! Publish as geometry_msgs::msg::QuaternionStamped
         void PublishOrientation(AzPhysics::RigidBody*);
 
         GnssSensorConfiguration m_gnssConfiguration;
         AZ::Quaternion m_levelRotation;
-        std::int16_t m_gnss_status;
+        AZ::s16 m_gnssStatus;
 
         ///! Convenience template class for publisher
         template<typename TMsg>

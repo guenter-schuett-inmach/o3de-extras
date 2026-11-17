@@ -27,13 +27,23 @@ namespace ROS2Sensors
     } // namespace GnssSensorConstants
 
     //! A structure capturing configuration of an GNSS sensor.
-    struct GnssSensorConfiguration
+    class GnssSensorConfiguration
     {
+    public:
         AZ_TYPE_INFO(GnssSensorConfiguration, GnssSensorConfigurationTypeId);
         static void Reflect(AZ::ReflectContext* context);
 
         bool m_useGpsFix = false; //!< use GNSS with orientation?
         bool m_useNavSat = true; //!< use "normal" GNSS?
         bool m_useQuaternion = false; //!< use orientation retrieved from GNSS?
+
+        AZ::s16 GetDefaultStatus() const;  //! which GNSS status at startup and/or as default?
+        void SetDefaultStatus(AZ::s16 defaultStatus); //!< set GNSS status at startup and/or as default, invalid values will be ignored
+
+        static AZStd::vector<AZ::s16> GetValidGnssStatus(); //! return a list of known and valid GNSS status
+    private:
+        AZStd::string m_defaultStatusString = "STATUS_GBAS_FIX";  //!< string representing GNSS default mode for display in combo box     
+        AZStd::vector<AZStd::string> GetAvailableDefaultStatus() const; //! Get string representations of suitable available GNSS modes
+        static AZStd::map<AZ::s16, AZStd::string> const m_gnssStatusMap; //! map GNSS status string representations and values       
     };
 } // namespace ROS2Sensors
