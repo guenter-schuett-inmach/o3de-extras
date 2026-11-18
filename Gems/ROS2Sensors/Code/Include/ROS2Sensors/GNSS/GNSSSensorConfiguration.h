@@ -24,6 +24,14 @@ namespace ROS2Sensors
         inline constexpr char GpsFixConfigName[] = "gps_msgs::msg::GPSFix";
         inline constexpr char QuaternionMessageType[] = "geometry_msgs::msg::QuaternionStamped";
         inline constexpr char QuaternionConfigName[] = "Orientation";
+
+        inline constexpr char GnssStatus_NO_FIX[] = "STATUS_NO_FIX";
+        inline constexpr char GnssStatus_FIX[] = "STATUS_FIX";
+        inline constexpr char GnssStatus_SBAS_FIX[] = "STATUS_SBAS_FIX";
+        inline constexpr char GnssStatus_GBAS_FIX[] = "STATUS_GBAS_FIX";
+        inline constexpr char GnssStatus_DGPS_FIX[] = "STATUS_DGPS_FIX";
+        inline constexpr char GnssStatus_RTK_FIX[] = "STATUS_RTK_FIX";
+        inline constexpr char GnssStatus_RTK_FLOAT[] = "STATUS_RTK_FLOAT";
     } // namespace GnssSensorConstants
 
     //! A structure capturing configuration of an GNSS sensor.
@@ -41,9 +49,11 @@ namespace ROS2Sensors
         void SetDefaultStatus(AZ::s16 defaultStatus); //!< set GNSS status at startup and/or as default, invalid values will be ignored
 
         static AZStd::vector<AZ::s16> GetValidGnssStatus(); //! return a list of known and valid GNSS status
+
+        AZ::Vector3 m_positionVariance = AZ::Vector3::CreateZero();
     private:
-        AZStd::string m_defaultStatusString = "STATUS_GBAS_FIX";  //!< string representing GNSS default mode for display in combo box     
+        AZStd::string m_defaultStatusString = GnssSensorConstants::GnssStatus_FIX;  //!< string representing GNSS default mode for display in combo box
         AZStd::vector<AZStd::string> GetAvailableDefaultStatus() const; //! Get string representations of suitable available GNSS modes
-        static AZStd::map<AZ::s16, AZStd::string> const m_gnssStatusMap; //! map GNSS status string representations and values       
+        static AZStd::map<AZ::s16, AZStd::string> const m_gnssStatusMap; //! map GNSS status string representations and values
     };
 } // namespace ROS2Sensors

@@ -53,6 +53,12 @@ namespace ROS2Sensors
 
         //! Sets GNSS default status
         virtual void SetConfigDefaultStatus(int defaultStatus) = 0;
+
+        //! Gets the current position variance
+        virtual AZ::Vector3 GetConfigPositionVariance() = 0;
+
+        //! Sets the position variance .
+        virtual void SetConfigPositionVariance(const AZ::Vector3& positionVariance) = 0;
     };
 
     using GnssConfigurationRequestBus = AZ::EBus<GnssConfigurationRequest>;

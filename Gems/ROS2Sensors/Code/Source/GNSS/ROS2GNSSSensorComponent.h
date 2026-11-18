@@ -60,6 +60,8 @@ namespace ROS2Sensors
         void SetUseQuaternion(bool useQuaternion) override;
         int GetConfigDefaultStatus() override;
         void SetConfigDefaultStatus(int defaultStatus) override;
+        AZ::Vector3 GetConfigPositionVariance() override;
+        void SetConfigPositionVariance(const AZ::Vector3& positionVariance) override;
 
         // GnssInputControlRequestBus::Handler overrides
         int  GetGnssStatus() override;
@@ -71,17 +73,16 @@ namespace ROS2Sensors
         void FrequencyTick();
 
         ///! Publish as sensor_msgs::msg::NavSatFix
-        void PublishNavSat(AZ::s16 gnss_status, const Georeferencing::WGS::WGS84Coordinate&);
+        void PublishNavSat(const Georeferencing::WGS::WGS84Coordinate&);
 
         ///! Publish as gps_msgs::msg::GPSFix
-        void PublishGpsFix(AZ::s16 gnss_status, const Georeferencing::WGS::WGS84Coordinate&, AzPhysics::RigidBody*);
+        void PublishGpsFix(const Georeferencing::WGS::WGS84Coordinate&, AzPhysics::RigidBody*);
 
          ///! Publish as geometry_msgs::msg::QuaternionStamped
         void PublishOrientation(AzPhysics::RigidBody*);
 
         GnssSensorConfiguration m_gnssConfiguration;
         AZ::Quaternion m_levelRotation;
-        AZ::s16 m_gnssStatus;
 
         ///! Convenience template class for publisher
         template<typename TMsg>
@@ -90,6 +91,12 @@ namespace ROS2Sensors
             bool m_enabledPublish = false;
             std::shared_ptr<rclcpp::Publisher<TMsg>> m_publisher;
             TMsg m_msg;
+
+            ///! set attributes that will never change, use template specialization
+            void initMsg();
+            ///! set the GNSS state, use template specialization and update depending attibutes, too
+            void setGnssStatus(AZ::s16 status);
+            void setCovariance(AZ::Vector3 const & variance);
 
             void Deactivate() {
                 if(m_enabledPublish)
