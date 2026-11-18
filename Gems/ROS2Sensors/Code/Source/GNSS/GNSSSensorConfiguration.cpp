@@ -65,7 +65,7 @@ namespace ROS2Sensors
         AZ::s16 defaultStatus = sensor_msgs::msg::NavSatStatus::STATUS_UNKNOWN;
         for(auto it = m_gnssStatusMap.begin(); it != m_gnssStatusMap.end(); ++it)
         {
-            if(it->second == m_defaultStatusString)
+            if(it->second.name == m_defaultStatusString)
             {
                 defaultStatus = it->first;
                 break;
@@ -79,28 +79,22 @@ namespace ROS2Sensors
         auto it = m_gnssStatusMap.find(defaultStatus);
         if(it != m_gnssStatusMap.end())
         {
-            m_defaultStatusString = it->second;
+            m_defaultStatusString = it->second.name;
         }
     }
 
-    AZStd::map<AZ::s16, AZStd::string> const GnssSensorConfiguration::m_gnssStatusMap = {
-        {gps_msgs::msg::GPSStatus::STATUS_NO_FIX,    GnssSensorConstants::GnssStatus_NO_FIX},
-        {gps_msgs::msg::GPSStatus::STATUS_FIX,       GnssSensorConstants::GnssStatus_FIX},
-        {gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX,  GnssSensorConstants::GnssStatus_SBAS_FIX},
-        {gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX,  GnssSensorConstants::GnssStatus_GBAS_FIX},
-        {gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX,  GnssSensorConstants::GnssStatus_DGPS_FIX},
-        {gps_msgs::msg::GPSStatus::STATUS_RTK_FIX,   GnssSensorConstants::GnssStatus_RTK_FIX},
-        {gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT, GnssSensorConstants::GnssStatus_RTK_FLOAT}
-    };
-
-    AZStd::vector<AZ::s16> GnssSensorConfiguration::GetValidGnssStatus()
+    bool GnssSensorConfiguration::IsValidGnssStatus(AZ::s16 gnssStatus)
     {
-        AZStd::vector<AZ::s16> list;
+        bool isValid = false;
         for(auto it = m_gnssStatusMap.begin(); it != m_gnssStatusMap.end(); ++it)
         {
-            list.push_back(it->first);
+            if(it->first == gnssStatus)
+            {
+                isValid = true;
+                break;
+            }
         }
-        return list;
+        return isValid;
     }
 
     AZStd::vector<AZStd::string> GnssSensorConfiguration::GetAvailableDefaultStatus() const
@@ -108,8 +102,26 @@ namespace ROS2Sensors
         AZStd::vector<AZStd::string> list;
         for(auto it = m_gnssStatusMap.begin(); it != m_gnssStatusMap.end(); ++it)
         {
-            list.push_back(it->second);
+            list.push_back(it->second.name);
         }
         return list;
     }
+
+    AZStd::map<AZ::s16, GnssSensorConfiguration::GnssSensorStatusAttributes> GnssSensorConfiguration::m_gnssStatusMap =
+    {
+        {gps_msgs::msg::GPSStatus::STATUS_NO_FIX,
+            {1.0,    GnssSensorConstants::GnssStatus_NO_FIX,    sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX}},
+        {gps_msgs::msg::GPSStatus::STATUS_FIX,
+            {1.0,    GnssSensorConstants::GnssStatus_FIX,       sensor_msgs::msg::NavSatStatus::STATUS_FIX}},
+        {gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX,
+            {0.29,   GnssSensorConstants::GnssStatus_SBAS_FIX,  sensor_msgs::msg::NavSatStatus::STATUS_SBAS_FIX}},
+        {gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX,
+            {0.0588, GnssSensorConstants::GnssStatus_GBAS_FIX,  sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX}},
+        {gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX,
+            {0.29,   GnssSensorConstants::GnssStatus_DGPS_FIX,  sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX}},
+        {gps_msgs::msg::GPSStatus::STATUS_RTK_FIX,
+            {0.049,  GnssSensorConstants::GnssStatus_RTK_FIX,   sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX}},
+        {gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT,
+            {0.0588, GnssSensorConstants::GnssStatus_RTK_FLOAT, sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX}},
+    };
 } // namespace ROS2Sensors

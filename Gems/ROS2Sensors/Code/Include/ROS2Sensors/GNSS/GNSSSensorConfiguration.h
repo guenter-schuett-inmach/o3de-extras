@@ -48,12 +48,32 @@ namespace ROS2Sensors
         AZ::s16 GetDefaultStatus() const;  //! which GNSS status at startup and/or as default?
         void SetDefaultStatus(AZ::s16 defaultStatus); //!< set GNSS status at startup and/or as default, invalid values will be ignored
 
-        static AZStd::vector<AZ::s16> GetValidGnssStatus(); //! return a list of known and valid GNSS status
+        static bool IsValidGnssStatus(AZ::s16 gnssStatus); //! return true if passed in GNSS-Status is among known valid status
+
+        //! return scale factor corresponding to the passed in Gnss-Status
+        static double GetGnssVarianceScale(AZ::s16 gnssStatus)
+        {
+            return m_gnssStatusMap[gnssStatus].scale;
+        };
+
+        //! return NavSat status corresponding to passed in Gnss-Status
+        static AZ::s16 GetGnssToNavsatStatus(AZ::s16 gnssStatus)
+        {
+            return m_gnssStatusMap[gnssStatus].navStatus;
+        };
+
 
         AZ::Vector3 m_positionVariance = AZ::Vector3::CreateZero();
     private:
         AZStd::string m_defaultStatusString = GnssSensorConstants::GnssStatus_FIX;  //!< string representing GNSS default mode for display in combo box
         AZStd::vector<AZStd::string> GetAvailableDefaultStatus() const; //! Get string representations of suitable available GNSS modes
-        static AZStd::map<AZ::s16, AZStd::string> const m_gnssStatusMap; //! map GNSS status string representations and values
+        //!<  map field names and attributes for GNSS status
+        struct GnssSensorStatusAttributes
+        {
+            double scale;
+            AZStd::string name;
+            AZ::s16 navStatus;
+        };
+        static AZStd::map<AZ::s16, GnssSensorStatusAttributes> m_gnssStatusMap;
     };
 } // namespace ROS2Sensors
