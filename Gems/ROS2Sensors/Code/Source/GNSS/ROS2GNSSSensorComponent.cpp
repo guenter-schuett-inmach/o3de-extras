@@ -13,6 +13,7 @@
 #include <Georeferencing/GeoreferenceBus.h>
 #include <ROS2Sensors/GNSS/GNSSPostProcessingRequestBus.h>
 #include <ROS2/Clock/ROS2ClockRequestBus.h>
+#include <ROS2/Utilities/ROS2Conversions.h>
 
 namespace ROS2Sensors
 {
@@ -113,9 +114,10 @@ namespace ROS2Sensors
     }
 
     ROS2GNSSSensorComponent::ROS2GNSSSensorComponent(const ROS2::SensorConfiguration& sensorConfiguration, const GnssSensorConfiguration& gnssConfiguration)
-       : m_gnssConfiguration(gnssConfiguration)
+       : m_gnssConfiguration(gnssConfiguration), m_levelRotation(AZ::Quaternion::CreateIdentity())
     {
         m_sensorConfiguration = sensorConfiguration;
+        SetGnssStatusNoFix();
     }
 
     void ROS2GNSSSensorComponent::Activate()
@@ -147,24 +149,6 @@ namespace ROS2Sensors
                 m_orientation_publisher.m_msg.header.frame_id =
                     ros2Frame->GetNamespacedFrameID().data();
 
-        // indicate dilution of precision as unknown according to specification
-        m_gpsfix_publisher.m_msg.gdop =
-            m_gpsfix_publisher.m_msg.pdop =
-                m_gpsfix_publisher.m_msg.hdop =
-                    m_gpsfix_publisher.m_msg.vdop =
-                        m_gpsfix_publisher.m_msg.tdop = -1;
-        // indicate scalar uncertainty fields as unknown using typical convention
-        m_gpsfix_publisher.m_msg.err =
-            m_gpsfix_publisher.m_msg.err_horz =
-                m_gpsfix_publisher.m_msg.err_vert =
-                    m_gpsfix_publisher.m_msg.err_track =
-                        m_gpsfix_publisher.m_msg.err_speed =
-                            m_gpsfix_publisher.m_msg.err_climb =
-                                m_gpsfix_publisher.m_msg.err_time =
-                                    m_gpsfix_publisher.m_msg.err_pitch =
-                                        m_gpsfix_publisher.m_msg.err_roll =
-                                            m_gpsfix_publisher.m_msg.err_dip = -1;
-
         GnssConfigurationRequestBus::Handler::BusConnect(GetEntityId());
         GnssInputControlRequestBus::Handler::BusConnect(GetEntityId());
         StartSensor(
@@ -187,12 +171,84 @@ namespace ROS2Sensors
         publisher.m_enabledPublish = enable;
         if(publisher.m_enabledPublish)
         {
+            publisher.initMsg();
             AZStd::string fullTopic;
             ROS2::ROS2NamesRequestBus::BroadcastResult(
             fullTopic, &ROS2::ROS2NamesRequestBus::Events::GetNamespacedName, GetNamespace(), publisherConfig.m_topic);
             auto ros2Node = ROS2::ROS2Interface::Get()->GetNode();
             publisher.m_publisher = ros2Node->create_publisher<T>(fullTopic.data(), publisherConfig.GetQoS());
         }
+    }
+
+    template <> void ROS2GNSSSensorComponent::ROS2GNSSSensorPublisher<gps_msgs::msg::GPSFix>::initMsg()
+    {
+        // indicate dilution of precision as unknown according to specification
+        m_msg.gdop = m_msg.pdop = m_msg.hdop = m_msg.vdop = m_msg.tdop = -1;
+        // indicate scalar uncertainty fields as unknown using typical convention
+        m_msg.err = m_msg.err_horz = m_msg.err_vert = m_msg.err_track = m_msg.err_speed =
+            m_msg.err_climb = m_msg.err_time = m_msg.err_pitch = m_msg.err_roll = m_msg.err_dip = -1;
+
+        m_msg.status.motion_source = gps_msgs::msg::GPSStatus::SOURCE_NONE;
+    }
+
+    template <> void ROS2GNSSSensorComponent::ROS2GNSSSensorPublisher<sensor_msgs::msg::NavSatFix>::initMsg()
+    {
+        m_msg.status.service = sensor_msgs::msg::NavSatStatus::SERVICE_GPS;
+    }
+
+    template <> void ROS2GNSSSensorComponent::ROS2GNSSSensorPublisher<geometry_msgs::msg::QuaternionStamped>::initMsg()
+    {
+    }
+
+    template <> void ROS2GNSSSensorComponent::ROS2GNSSSensorPublisher<gps_msgs::msg::GPSFix>::setGnssStatus(AZ::s16 gnssStatus)
+    {
+        m_msg.status.status = gnssStatus;
+        // set position_source invalid if STATUS_NO_FIX
+        m_msg.status.position_source = (gps_msgs::msg::GPSStatus::STATUS_NO_FIX != gnssStatus) ?
+            gps_msgs::msg::GPSStatus::SOURCE_GPS : gps_msgs::msg::GPSStatus::SOURCE_NONE;
+    }
+
+    template <> void ROS2GNSSSensorComponent::ROS2GNSSSensorPublisher<sensor_msgs::msg::NavSatFix>::setGnssStatus(AZ::s16 gnssStatus)
+    {
+        // map passed in gps_msgs::msg::GPSStatus to sensor_msgs::msg::NavSatStatus as appropriate
+        auto navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_UNKNOWN;
+        switch(gnssStatus)
+        {
+        case gps_msgs::msg::GPSStatus::STATUS_NO_FIX:
+            navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
+            break;
+        case gps_msgs::msg::GPSStatus::STATUS_FIX:
+            navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_FIX;
+            break;
+        case gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX:
+            navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_SBAS_FIX;
+            break;
+        case gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX:
+        case gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX:
+        case gps_msgs::msg::GPSStatus::STATUS_RTK_FIX:
+        case gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT:
+            navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX;
+            break;
+        default:
+            navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
+            break;
+        };
+        m_msg.status.status = navsat_stat;
+    }
+
+    template <typename T> void ROS2GNSSSensorComponent::ROS2GNSSSensorPublisher<T>::setCovariance(AZ::Vector3 const & variance)
+    {
+        double scale = 1.0;
+        AZ::Matrix3x3 covarianceMatrix;
+        covarianceMatrix.SetElement(0, 0, scale * variance.GetX());
+        covarianceMatrix.SetElement(1, 1, scale * variance.GetY());
+        covarianceMatrix.SetElement(2, 2, scale * variance.GetZ());
+
+        m_msg.position_covariance = ROS2::ROS2Conversions::ToROS2Covariance(covarianceMatrix);
+        // COVARIANCE_TYPE_DIAGONAL_KNOWN if scale != 0.0 and one or more values != 0.0
+        m_msg.position_covariance_type = ((scale) &&(variance.GetX() || variance.GetY() || variance.GetZ()))
+            ?  gps_msgs::msg::GPSFix::COVARIANCE_TYPE_DIAGONAL_KNOWN
+                : gps_msgs::msg::GPSFix::COVARIANCE_TYPE_UNKNOWN;
     }
 
     void ROS2GNSSSensorComponent::GetProvidedServices(AZ::ComponentDescriptor::DependencyArrayType& provided)
@@ -266,12 +322,12 @@ namespace ROS2Sensors
             m_orientation_publisher.m_msg.header.stamp =
                 m_gpsfix_publisher.m_msg.header.stamp = ROS2::ROS2ClockInterface::Get()->GetROSTimestamp();
 
-        PublishGpsFix(m_gnssStatus, currentPositionWGS84, rigidBody);
-        PublishNavSat(m_gnssStatus, currentPositionWGS84);
+        PublishGpsFix(currentPositionWGS84, rigidBody);
+        PublishNavSat(currentPositionWGS84);
         PublishOrientation(rigidBody);
     }
 
-    void ROS2GNSSSensorComponent::PublishNavSat(AZ::s16 gnss_status, const Georeferencing::WGS::WGS84Coordinate& currentPositionWGS84)
+    void ROS2GNSSSensorComponent::PublishNavSat(const Georeferencing::WGS::WGS84Coordinate& currentPositionWGS84)
     {
         if(m_navsat_publisher.m_enabledPublish)
         {
@@ -279,31 +335,6 @@ namespace ROS2Sensors
             m_navsat_publisher.m_msg.longitude = currentPositionWGS84.m_longitude;
             m_navsat_publisher.m_msg.altitude = currentPositionWGS84.m_altitude;
 
-            // map passed in gps_msgs::msg::GPSStatus to sensor_msgs::msg::NavSatStatus as appropriate
-            auto navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
-            switch(gnss_status)
-            {
-            case gps_msgs::msg::GPSStatus::STATUS_NO_FIX:
-                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
-            break;
-            case gps_msgs::msg::GPSStatus::STATUS_FIX:
-                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_FIX;
-            break;
-            case gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX:
-                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_SBAS_FIX;
-            break;
-            case gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX:
-            case gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX:
-            case gps_msgs::msg::GPSStatus::STATUS_RTK_FIX:
-            case gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT:
-                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX;
-            break;
-            default:
-                navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
-            break;
-            };
-            m_navsat_publisher.m_msg.status.status = navsat_stat;
-            m_navsat_publisher.m_msg.status.service = sensor_msgs::msg::NavSatStatus::SERVICE_GPS;
             GNSSPostProcessingRequestBus::Event(GetEntityId(),
                                                 &GNSSPostProcessingRequests::ApplyPostProcessing,
                                                 m_navsat_publisher.m_msg);
@@ -312,8 +343,7 @@ namespace ROS2Sensors
         }
     }
 
-    void ROS2GNSSSensorComponent::PublishGpsFix(AZ::s16 gnss_status,
-                                                const Georeferencing::WGS::WGS84Coordinate& currentPositionWGS84,
+    void ROS2GNSSSensorComponent::PublishGpsFix(const Georeferencing::WGS::WGS84Coordinate& currentPositionWGS84,
                                                 AzPhysics::RigidBody* rigidBody)
     {
         if(m_gpsfix_publisher.m_enabledPublish)
@@ -337,15 +367,11 @@ namespace ROS2Sensors
                 dip -= 360.0;
             }
             m_gpsfix_publisher.m_msg.dip = dip;
-            m_gpsfix_publisher.m_msg.status.status = gnss_status;
-            // set position_source invalid if STATUS_NO_FIX
-            m_gpsfix_publisher.m_msg.status.position_source = (gps_msgs::msg::GPSStatus::STATUS_NO_FIX != gnss_status) ?
-                gps_msgs::msg::GPSStatus::SOURCE_GPS : gps_msgs::msg::GPSStatus::SOURCE_NONE;
-            // set orientation_source invalid if STATUS_NO_FIX or not available
+            // set orientation_source invalid if not available otherwise same value as position_source
             m_gpsfix_publisher.m_msg.status.orientation_source =
                 (rigidBody) ? m_gpsfix_publisher.m_msg.status.position_source : gps_msgs::msg::GPSStatus::SOURCE_NONE;
 
-            m_gpsfix_publisher.m_msg.status.motion_source  = gps_msgs::msg::GPSStatus::SOURCE_NONE;
+            // m_gpsfix_publisher.m_msg.status.motion_source  = gps_msgs::msg::GPSStatus::SOURCE_NONE;
             GNSSPostProcessingRequestBus::Event(GetEntityId(),
                                                 &GNSSPostProcessingRequests::ApplyPostProcessingGPSFix,
                                                 m_gpsfix_publisher.m_msg);
@@ -420,11 +446,6 @@ namespace ROS2Sensors
         SetConfiguration(gnssConfiguration);
     }
 
-    int ROS2GNSSSensorComponent::GetGnssStatus()
-    {
-        return m_gnssStatus;
-    }
-
     int ROS2GNSSSensorComponent::GetConfigDefaultStatus()
     {
         return GetConfiguration().GetDefaultStatus();
@@ -434,6 +455,25 @@ namespace ROS2Sensors
         auto gnssConfiguration = GetConfiguration();
         gnssConfiguration.SetDefaultStatus(defaultStatus);
         SetConfiguration(gnssConfiguration);
+    }
+
+    AZ::Vector3 ROS2GNSSSensorComponent::GetConfigPositionVariance()
+    {
+        return GetConfiguration().m_positionVariance;
+    }
+
+    void ROS2GNSSSensorComponent::SetConfigPositionVariance(const AZ::Vector3& positionVariance)
+    {
+        auto gnssConfiguration = GetConfiguration();
+        gnssConfiguration.m_positionVariance = positionVariance;
+        SetConfiguration(gnssConfiguration);
+        m_gpsfix_publisher.setCovariance(positionVariance);
+        m_navsat_publisher.setCovariance(positionVariance);
+    }
+
+    int ROS2GNSSSensorComponent::GetGnssStatus()
+    {
+        return m_gpsfix_publisher.m_msg.status.status;
     }
 
     bool ROS2GNSSSensorComponent::SetGnssStatus(int status)
@@ -449,7 +489,13 @@ namespace ROS2Sensors
         auto validStatusList = GnssSensorConfiguration::GetValidGnssStatus();
         if(std::find(validStatusList.begin(), validStatusList.end(), gnssStatus))
         {
-           m_gnssStatus = gnssStatus;
+           m_gpsfix_publisher.setGnssStatus(gnssStatus);
+           m_navsat_publisher.setGnssStatus(gnssStatus);
+
+           // update position covariance matrix as values may depend on GNSS state
+           auto positionVariance = GetConfigPositionVariance();
+           m_gpsfix_publisher.setCovariance(positionVariance);
+           m_navsat_publisher.setCovariance(positionVariance);
            isSuccess = true;
         }
         else

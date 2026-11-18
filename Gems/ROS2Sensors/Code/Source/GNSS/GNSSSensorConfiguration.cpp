@@ -24,7 +24,7 @@ namespace ROS2Sensors
                 ->Field(GnssSensorConstants::GpsFixConfigName, &GnssSensorConfiguration::m_useGpsFix)
                 ->Field(GnssSensorConstants::NavSatConfigName, &GnssSensorConfiguration::m_useNavSat)
                 ->Field("Default GNSS Status", &GnssSensorConfiguration::m_defaultStatusString)
-                ;
+                ->Field("Position Variance", &GnssSensorConfiguration::m_positionVariance);
 
             if (AZ::EditContext* ec = serializeContext->GetEditContext())
             {
@@ -41,21 +41,22 @@ namespace ROS2Sensors
                    ->DataElement(AZ::Edit::UIHandlers::ComboBox, &GnssSensorConfiguration::m_defaultStatusString,
                             "Default GNSS Status", "default GNSS status, also set after initialization")
                    ->Attribute(AZ::Edit::Attributes::StringList, &GnssSensorConfiguration::GetAvailableDefaultStatus)
-                ;
+                   ->DataElement(AZ::Edit::UIHandlers::Default, &GnssSensorConfiguration::m_positionVariance,
+                                                                 "Position Variance",
+                                                                 "Diagonal of Position Variance Matrix.");
             }
         }
         if (AZ::BehaviorContext* behaviorContext = azrtti_cast<AZ::BehaviorContext*>(context))
         {
             behaviorContext
                 ->Class<GnssSensorConfiguration>("ROS2GnssSensorConfiguration")
-                ->Enum<aznumeric_cast<int>(sensor_msgs::msg::NavSatStatus::STATUS_UNKNOWN)>("STATUS_UNKNOWN")
-                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_NO_FIX)>("STATUS_NO_FIX")
-                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_FIX)>("STATUS_FIX")
-                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX)>("STATUS_SBAS_FIX")
-                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX)>("STATUS_GBAS_FIX")
-                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX)>("STATUS_DGPS_FIX")
-                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_RTK_FIX)>("STATUS_RTK_FIX")
-                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT)>("STATUS_RTK_FLOAT");
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_NO_FIX)>(GnssSensorConstants::GnssStatus_NO_FIX)
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_FIX)>(GnssSensorConstants::GnssStatus_FIX)
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX)>(GnssSensorConstants::GnssStatus_SBAS_FIX)
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX)>(GnssSensorConstants::GnssStatus_GBAS_FIX)
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX)>(GnssSensorConstants::GnssStatus_DGPS_FIX)
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_RTK_FIX)>(GnssSensorConstants::GnssStatus_RTK_FIX)
+                ->Enum<aznumeric_cast<int>(gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT)>(GnssSensorConstants::GnssStatus_RTK_FLOAT);
         }
     }
 
@@ -83,13 +84,13 @@ namespace ROS2Sensors
     }
 
     AZStd::map<AZ::s16, AZStd::string> const GnssSensorConfiguration::m_gnssStatusMap = {
-        {gps_msgs::msg::GPSStatus::STATUS_NO_FIX,    "STATUS_NO_FIX"},
-        {gps_msgs::msg::GPSStatus::STATUS_FIX,       "STATUS_FIX"},
-        {gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX,  "STATUS_SBAS_FIX"},
-        {gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX,  "STATUS_GBAS_FIX"},
-        {gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX,  "STATUS_DGPS_FIX"},
-        {gps_msgs::msg::GPSStatus::STATUS_RTK_FIX,   "STATUS_RTK_FIX"},
-        {gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT, "STATUS_RTK_FLOAT"}
+        {gps_msgs::msg::GPSStatus::STATUS_NO_FIX,    GnssSensorConstants::GnssStatus_NO_FIX},
+        {gps_msgs::msg::GPSStatus::STATUS_FIX,       GnssSensorConstants::GnssStatus_FIX},
+        {gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX,  GnssSensorConstants::GnssStatus_SBAS_FIX},
+        {gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX,  GnssSensorConstants::GnssStatus_GBAS_FIX},
+        {gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX,  GnssSensorConstants::GnssStatus_DGPS_FIX},
+        {gps_msgs::msg::GPSStatus::STATUS_RTK_FIX,   GnssSensorConstants::GnssStatus_RTK_FIX},
+        {gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT, GnssSensorConstants::GnssStatus_RTK_FLOAT}
     };
 
     AZStd::vector<AZ::s16> GnssSensorConfiguration::GetValidGnssStatus()
