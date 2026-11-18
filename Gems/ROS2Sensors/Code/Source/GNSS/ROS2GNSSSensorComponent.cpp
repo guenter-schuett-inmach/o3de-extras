@@ -210,35 +210,13 @@ namespace ROS2Sensors
 
     template <> void ROS2GNSSSensorComponent::ROS2GNSSSensorPublisher<sensor_msgs::msg::NavSatFix>::setGnssStatus(AZ::s16 gnssStatus)
     {
-        // map passed in gps_msgs::msg::GPSStatus to sensor_msgs::msg::NavSatStatus as appropriate
-        auto navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_UNKNOWN;
-        switch(gnssStatus)
-        {
-        case gps_msgs::msg::GPSStatus::STATUS_NO_FIX:
-            navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
-            break;
-        case gps_msgs::msg::GPSStatus::STATUS_FIX:
-            navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_FIX;
-            break;
-        case gps_msgs::msg::GPSStatus::STATUS_SBAS_FIX:
-            navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_SBAS_FIX;
-            break;
-        case gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX:
-        case gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX:
-        case gps_msgs::msg::GPSStatus::STATUS_RTK_FIX:
-        case gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT:
-            navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX;
-            break;
-        default:
-            navsat_stat = sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
-            break;
-        };
-        m_msg.status.status = navsat_stat;
+        // downgrade GNSS-Status to NavSat-Status
+        m_msg.status.status = GnssSensorConfiguration::GetGnssToNavsatStatus(gnssStatus);
     }
 
     template <typename T> void ROS2GNSSSensorComponent::ROS2GNSSSensorPublisher<T>::setCovariance(AZ::Vector3 const & variance)
     {
-        double scale = 1.0;
+        double const scale = GnssSensorConfiguration::GetGnssVarianceScale(m_msg.status.status);
         AZ::Matrix3x3 covarianceMatrix;
         covarianceMatrix.SetElement(0, 0, scale * variance.GetX());
         covarianceMatrix.SetElement(1, 1, scale * variance.GetY());
@@ -486,8 +464,7 @@ namespace ROS2Sensors
         // otherwise
         //     ignore unsupported values and issue a warning
         AZ::s16 gnssStatus = std::max(gps_msgs::msg::GPSStatus::STATUS_NO_FIX, static_cast<AZ::s16>(status));
-        auto validStatusList = GnssSensorConfiguration::GetValidGnssStatus();
-        if(std::find(validStatusList.begin(), validStatusList.end(), gnssStatus))
+        if(GnssSensorConfiguration::IsValidGnssStatus(gnssStatus))
         {
            m_gpsfix_publisher.setGnssStatus(gnssStatus);
            m_navsat_publisher.setGnssStatus(gnssStatus);
