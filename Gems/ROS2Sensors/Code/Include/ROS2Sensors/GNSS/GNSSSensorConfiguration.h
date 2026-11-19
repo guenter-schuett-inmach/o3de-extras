@@ -62,7 +62,6 @@ namespace ROS2Sensors
             return m_gnssStatusMap[gnssStatus].navStatus;
         };
 
-
         AZ::Vector3 m_positionVariance = AZ::Vector3::CreateZero();
     private:
         AZStd::string m_defaultStatusString = GnssSensorConstants::GnssStatus_FIX;  //!< string representing GNSS default mode for display in combo box
