@@ -118,7 +118,7 @@ namespace ROS2Sensors
         {gps_msgs::msg::GPSStatus::STATUS_GBAS_FIX,
             {0.0588, GnssSensorConstants::GnssStatus_GBAS_FIX,  sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX}},
         {gps_msgs::msg::GPSStatus::STATUS_DGPS_FIX,
-            {0.29,   GnssSensorConstants::GnssStatus_DGPS_FIX,  sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX}},
+            {0.0588, GnssSensorConstants::GnssStatus_DGPS_FIX,  sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX}},
         {gps_msgs::msg::GPSStatus::STATUS_RTK_FIX,
             {0.049,  GnssSensorConstants::GnssStatus_RTK_FIX,   sensor_msgs::msg::NavSatStatus::STATUS_GBAS_FIX}},
         {gps_msgs::msg::GPSStatus::STATUS_RTK_FLOAT,
