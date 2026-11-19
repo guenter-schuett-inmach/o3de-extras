@@ -223,9 +223,11 @@ namespace ROS2Sensors
         covarianceMatrix.SetElement(2, 2, scale * variance.GetZ());
 
         m_msg.position_covariance = ROS2::ROS2Conversions::ToROS2Covariance(covarianceMatrix);
-        // COVARIANCE_TYPE_DIAGONAL_KNOWN if scale != 0.0 and one or more values != 0.0
-        m_msg.position_covariance_type = ((scale) &&(variance.GetX() || variance.GetY() || variance.GetZ()))
-            ?  gps_msgs::msg::GPSFix::COVARIANCE_TYPE_DIAGONAL_KNOWN
+        // COVARIANCE_TYPE_DIAGONAL_KNOWN if status != STATUS_NO_FIX and scale != 0.0 and one or more values != 0.0
+        m_msg.position_covariance_type = ((gps_msgs::msg::GPSStatus::STATUS_NO_FIX != m_msg.status.status)
+                                           && (scale)
+                                           && (variance.GetX() || variance.GetY() || variance.GetZ()))
+            ? gps_msgs::msg::GPSFix::COVARIANCE_TYPE_DIAGONAL_KNOWN
                 : gps_msgs::msg::GPSFix::COVARIANCE_TYPE_UNKNOWN;
     }
 
