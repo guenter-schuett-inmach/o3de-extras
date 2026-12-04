@@ -22,13 +22,17 @@ local T =
 
 function T:OnActivate()
     Debug.Log("T:OnActivate() for '"..tostring(ComponentApplicationBus.Broadcast.GetEntityName(self.entityId)).."' "..tostring(self.entityId))
-    if(true == self.Properties.PrintGNSSDebug) then
-        local shadedAreaName = ComponentApplicationBus.Broadcast.GetEntityName(self.Properties.GnssShadedEntity)
-        Debug:Log("activating GNSS restricted area '"..tostring(shadedAreaName).."' "..tostring(self.Properties.GnssShadedEntity))
+    if self.Properties.GnssShadedEntity:IsValid() then
+        self.ShadedEntity = self.Properties.GnssShadedEntity
+    else
+        self.ShadedEntity = self.entityId
     end
-
+    if(true == self.Properties.PrintGNSSDebug) then
+        local shadedAreaName = ComponentApplicationBus.Broadcast.GetEntityName(self.ShadedEntity)
+        Debug:Log("activating GNSS restricted area '"..tostring(shadedAreaName).."' "..tostring(self.ShadedEntity))
+    end
     -- -- Expose OnPhysicsEnabled, OnPhysicsDisabled
-    self.rigidBodyHandler = RigidBodyNotificationBus.Connect(self, self.Properties.GnssShadedEntity);
+    self.rigidBodyHandler = RigidBodyNotificationBus.Connect(self, self.ShadedEntity);
 end
 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
 function T:OnDeactivate()
@@ -62,7 +66,7 @@ end
 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
 -- -- register callback activated when a colider enters
 function T:TriggerEnter(selfId)
-    selfId.triggerEventEnter = SimulatedBody.GetOnTriggerEnterEvent(selfId.Properties.GnssShadedEntity);
+    selfId.triggerEventEnter = SimulatedBody.GetOnTriggerEnterEvent(selfId.ShadedEntity);
     if selfId.triggerEventEnter ~= nil then
         selfId.triggerHandlerEnter = selfId.triggerEventEnter:Connect(
             function(tuple, event)
@@ -73,7 +77,7 @@ end
 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
 -- -- register callback activated when a colider exits
 function T:TriggerExit(selfId)
-    selfId.triggerEventExit = SimulatedBody.GetOnTriggerExitEvent(selfId.Properties.GnssShadedEntity);
+    selfId.triggerEventExit = SimulatedBody.GetOnTriggerExitEvent(selfId.ShadedEntity);
     if selfId.triggerEventExit ~= nil then
         selfId.triggerHandlerExit = selfId.triggerEventExit:Connect(
             function(tuple, event)
@@ -90,7 +94,7 @@ function T:OnEntry(event, enabledLogging, targetGnssStatus)
         local triggeredEntityId = TriggerEvent.GetTriggerEntityId(event)
         local shadedAreaName = ComponentApplicationBus.Broadcast.GetEntityName(triggeredEntityId)
         local otherEntityName = ComponentApplicationBus.Broadcast.GetEntityName(otherEntityId)
-        Debug:Log("S:OnEntry('"..shadedAreaName.."' "..tostring(triggeredEntityId).."): entry of <"..tostring(otherEntityName).."> "..tostring(otherEntityId))
+        Debug:Log("T:OnEntry('"..shadedAreaName.."' "..tostring(triggeredEntityId).."): entry of <"..tostring(otherEntityName).."> "..tostring(otherEntityId))
         if previousStatus ~= nil then
            local defaultStatus = ROS2GnssInputControlRequestBus.Event.GetGnssStatus(otherEntityId)
            if newStatusValid ~= nil then
@@ -109,7 +113,7 @@ function T:OnExit(event, enabledLogging)
         local triggeredEntityId = TriggerEvent.GetTriggerEntityId(event)
         local shadedAreaName = ComponentApplicationBus.Broadcast.GetEntityName(triggeredEntityId)
         local otherEntityName = ComponentApplicationBus.Broadcast.GetEntityName(otherEntityId)
-        Debug:Log("S:OnExit('"..shadedAreaName.."' "..tostring(triggeredEntityId).."): exit of <"..tostring(otherEntityName).."> "..tostring(otherEntityId))
+        Debug:Log("T:OnExit('"..shadedAreaName.."' "..tostring(triggeredEntityId).."): exit of <"..tostring(otherEntityName).."> "..tostring(otherEntityId))
         if previousStatus ~= nil then
            local defaultStatus = ROS2GnssInputControlRequestBus.Event.GetGnssStatus(otherEntityId)
            Debug:Log("GNSS default status enabled ("..defaultStatus.."), previous status was "..previousStatus)
