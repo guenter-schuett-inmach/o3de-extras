@@ -1,0 +1,31 @@
+name: Other Gems PR Test
+
+on:
+  pull_request:
+    branches:
+      - development
+      - 'stabilization/**'
+    # AzQtComponentsForPython is temporarily excluded from the build (see gems-build.yml);
+    # re-add its path when it is re-enabled.
+    paths:
+      - 'Gems/ExternalProfilers/OptickProfiler/**'
+      - 'Gems/ExternalProfilers/TracyProfiler/**'
+      - 'Gems/MachineLearning/**'
+      - 'Gems/OpenXRVk/**'
+      - 'Gems/XR/**'
+      - '.github/workflows/other-gems-pr.yml'
+      - '.github/workflows/gems-build.yml'
+
+concurrency:
+  group: other-gems-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Other gems (build only)
+    uses: ./.github/workflows/gems-build.yml
+    with:
+      other: true
